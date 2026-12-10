@@ -41,6 +41,10 @@ public:
                                     const PLAString &aCameraURL);
   static PLAOBJCameraStream *Stream(const PLAString &aName);
 
+  /// Frames read from the cameras of all streams since the app started.
+  /// Safe to call from any thread
+  static PLAUInt64 GetCapturedFrameCount();
+
   PLAOBJCameraStream(const PLAString &aName, int aCameraID = 0);
   PLAOBJCameraStream(const PLAString &aName, const PLAString &aCameraURL);
   ~PLAOBJCameraStream();

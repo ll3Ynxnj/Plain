@@ -21,6 +21,15 @@ static const int kReconnectDelayMaxMSec = 30000;
 // Waiting is sliced so Close() does not have to sit through a whole delay
 static const int kWaitSliceMSec = 50;
 
+// Frames read by all streams. Not a member, so other threads can read it at
+// any time, even while the streams are being destroyed at exit
+static std::atomic<PLAUInt64> sCapturedFrameCount{0};
+
+PLAUInt64 PLAOBJCameraStream::GetCapturedFrameCount()
+{
+  return sCapturedFrameCount.load(std::memory_order_relaxed);
+}
+
 PLAOBJCameraStream *PLAOBJCameraStream::Create(const PLAString &aName, int aCameraID)
 {
   PLAOBJCameraStream *stream = new PLAOBJCameraStream(aName, aCameraID);
@@ -255,6 +264,7 @@ bool PLAOBJCameraStream::CaptureFrame()
   {
     return false;
   }
+  sCapturedFrameCount.fetch_add(1, std::memory_order_relaxed);
 
   // Write to back analysis buffer (lock-free double buffering)
   int backIndex = 1 - _analysisFrameIndex;
