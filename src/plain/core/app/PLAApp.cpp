@@ -1,4 +1,4 @@
-// Copyright (c) 2023. CLAYWORK Inc. All rights reserved.
+// Copyright (c) 2023. CLAYWORK LLC. All rights reserved.
 
 #include "plain/core/app/PLAApp.hpp"
 #include "plain/core/object/input/PLAInputManager.hpp"

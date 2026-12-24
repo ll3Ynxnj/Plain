@@ -1,4 +1,4 @@
-// Copyright (c) 2024. CLAYWORK Inc. All rights reserved.
+// Copyright (c) 2024. CLAYWORK LLC. All rights reserved.
 
 #ifndef PLAIN_PLALYRARC_HPP
 #define PLAIN_PLALYRARC_HPP

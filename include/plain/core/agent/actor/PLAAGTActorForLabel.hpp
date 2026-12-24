@@ -1,4 +1,4 @@
-// Copyright (c) 2023. CLAYWORK Inc. All rights reserved.
+// Copyright (c) 2023. CLAYWORK LLC. All rights reserved.
 
 #ifndef PLAIN_PLAAGTACTORFORLABEL_HPP
 #define PLAIN_PLAAGTACTORFORLABEL_HPP
