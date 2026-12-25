@@ -1,4 +1,4 @@
-// Copyright (c) 2026. CLAYWORK Inc. All rights reserved.
+// Copyright (c) 2026. CLAYWORK LLC. All rights reserved.
 
 #include <malloc.h>
 

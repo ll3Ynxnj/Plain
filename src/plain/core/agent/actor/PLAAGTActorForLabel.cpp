@@ -1,4 +1,4 @@
-// Copyright (c) 2023. CLAYWORK Inc. All rights reserved.
+// Copyright (c) 2023. CLAYWORK LLC. All rights reserved.
 
 #include "plain/core/agent/actor/PLAAGTActorForLabel.hpp"
 #include "plain/core/object/actor/PLAOBJActor.hpp"

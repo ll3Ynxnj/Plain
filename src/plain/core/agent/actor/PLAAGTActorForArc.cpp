@@ -1,4 +1,4 @@
-// Copyright (c) 2024. CLAYWORK Inc. All rights reserved.
+// Copyright (c) 2024. CLAYWORK LLC. All rights reserved.
 
 #include "plain/core/agent/actor/PLAAGTActorForArc.hpp"
 #include "plain/core/object/actor/PLAOBJActor.hpp"
