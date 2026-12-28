@@ -1,5 +1,12 @@
 import PlainIOS
 import SwiftUI
+import os
+
+/// Readable from a computer (Console, `log stream`) while trying a real device.
+private func report(_ text: String) {
+    os_log("%{public}@", log: osLog, type: .default, text)
+}
+private let osLog = OSLog(subsystem: "jp.co.claywork.plain.example", category: "canvas")
 
 @main
 struct ExampleApp: App {
@@ -83,6 +90,7 @@ struct CanvasView: UIViewRepresentable {
         let document = DemoDocument()
         var fit = 0
         private var tool = PLAIOSCanvasTool.finger
+        private var stroke: [PLACanvasPoint] = []
 
         init(log: CanvasLog) { self.log = log }
 
@@ -98,6 +106,7 @@ struct CanvasView: UIViewRepresentable {
             self.tool = tool
             let points = UnsafeBufferPointer(start: points, count: count)
             document.begin(points)
+            stroke = Array(points)
             log.begun += 1
             log.moved = count
             show(points)
@@ -107,22 +116,26 @@ struct CanvasView: UIViewRepresentable {
                         didMoveStrokeWithPoints points: UnsafePointer<PLACanvasPoint>, count: Int) {
             let points = UnsafeBufferPointer(start: points, count: count)
             document.move(points)
+            stroke += points
             log.moved += count
             show(points)
         }
 
         func canvasViewDidEndStroke(_ canvasView: PLAIOSCanvasView) {
             document.end()
+            logStroke("end")
             log.ended += 1
         }
 
         func canvasViewDidCancelStroke(_ canvasView: PLAIOSCanvasView) {
             document.cancel()
+            logStroke("cancel")
             log.cancelled += 1
         }
 
         func canvasView(_ canvasView: PLAIOSCanvasView, didTapWithFingers numberOfFingers: Int) {
             log.tap = numberOfFingers
+            report("tap \(numberOfFingers)")
         }
 
         func canvasViewDidChangeTransform(_ canvasView: PLAIOSCanvasView) {
@@ -131,17 +144,39 @@ struct CanvasView: UIViewRepresentable {
             DispatchQueue.main.async { [log] in
                 log.scale = scale
                 log.rotation = rotation
+                report("scale \(scale) rotation \(rotation)")
             }
         }
 
         func canvasView(_ canvasView: PLAIOSCanvasView,
                         didHoverAt point: PLACanvasPoint, height: CGFloat) {
             log.hover = String(format: "(%.1f, %.1f) height %.2f", point.x, point.y, height)
+            report("hover \(self.log.hover)")
         }
 
         func canvasViewDidEndHover(_ canvasView: PLAIOSCanvasView) { log.hover = "-" }
-        func canvasViewDidDoubleTapPencil(_ canvasView: PLAIOSCanvasView) { log.action = "double tap" }
-        func canvasViewDidSqueezePencil(_ canvasView: PLAIOSCanvasView) { log.action = "squeeze" }
+        func canvasViewDidDoubleTapPencil(_ canvasView: PLAIOSCanvasView) { act("double tap") }
+        func canvasViewDidSqueezePencil(_ canvasView: PLAIOSCanvasView) { act("squeeze") }
+
+        private func act(_ action: String) {
+            log.action = action
+            report("action \(action)")
+        }
+
+        private func logStroke(_ result: String) {
+            guard let first = stroke.first, let last = stroke.last else { return }
+            let range = { (key: KeyPath<PLACanvasPoint, Float>) -> String in
+                let values = self.stroke.map { $0[keyPath: key] }
+                return String(format: "%.2f-%.2f", values.min()!, values.max()!)
+            }
+            let time = last.time - first.time
+            let text = "\(result) \(tool == .pencil ? "pencil" : "finger")"
+                + String(format: " points %d in %.2f s (%.1f, %.1f)-(%.1f, %.1f)", stroke.count,
+                         time, first.x, first.y, last.x, last.y)
+                + " pressure \(range(\.pressure)) altitude \(range(\.altitude))"
+                + " azimuth \(range(\.azimuth))"
+            report(text)
+        }
 
         private func show(_ points: UnsafeBufferPointer<PLACanvasPoint>) {
             guard tool == .pencil, let p = points.last else { return }
