@@ -4,6 +4,12 @@ cmake_minimum_required(VERSION 3.12)
 project(Plain CXX)
 set(CMAKE_CXX_STANDARD 20)  # C++標準のバージョンを設定
 
+# iOS ではキャンバスのビューだけを作る (本体は OpenCV・GLUT・Freetype が必要)
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  add_subdirectory(ios)
+  return()
+endif()
+
 # CMakeポリシー設定とOpenGLのライブラリ選択
 cmake_policy(SET CMP0072 NEW)
 set(OpenGL_GL_PREFERENCE GLVND)
