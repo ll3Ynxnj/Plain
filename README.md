@@ -4,6 +4,8 @@ Plain is a framework for application development implemented in C++. It is curre
 ## Canvas view for iOS
 A UIKit view for drawing apps, separate from the rest of Plain. It shows an RGBA image with Metal and turns touches and Apple Pencil into strokes, pan, pinch and rotation. The image itself comes from a drawing library behind it. Requires iOS 17 or later.
 
+The view can also draw a grid around every pixel and one around every tile over the image (`showsPixelGrid`, `showsTileGrid`, `tileWidth`, `tileHeight`). Both are off by default.
+
 - `canvas/`: the part that does not depend on the OS (C++)
 - `ios/`: the view, `PLAIOSCanvasView`. Swift can use it with `import PlainIOS`
 - `ios/Example/`: an example app with SwiftUI, and its UI tests

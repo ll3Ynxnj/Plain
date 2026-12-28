@@ -37,6 +37,8 @@ final class CanvasLog: ObservableObject {
 struct ContentView: View {
     @StateObject private var log = CanvasLog()
     @State private var drawsWithFingers = false
+    @State private var showsPixelGrid = false
+    @State private var showsTileGrid = false
     @State private var fit = 0
 
     var body: some View {
@@ -45,6 +47,12 @@ struct ContentView: View {
                 Toggle("Draw with fingers", isOn: $drawsWithFingers)
                     .fixedSize()
                     .accessibilityIdentifier("fingers")
+                Toggle("Pixel grid", isOn: $showsPixelGrid)
+                    .fixedSize()
+                    .accessibilityIdentifier("pixelGrid")
+                Toggle("Tile grid", isOn: $showsTileGrid)
+                    .fixedSize()
+                    .accessibilityIdentifier("tileGrid")
                 Button("Fit") { fit += 1 }.accessibilityIdentifier("fit")
                 Spacer()
                 VStack(alignment: .trailing) {
@@ -55,7 +63,8 @@ struct ContentView: View {
                 .font(.footnote.monospaced())
             }
             .padding()
-            CanvasView(log: log, drawsWithFingers: drawsWithFingers, fit: fit)
+            CanvasView(log: log, drawsWithFingers: drawsWithFingers,
+                       showsPixelGrid: showsPixelGrid, showsTileGrid: showsTileGrid, fit: fit)
                 .ignoresSafeArea(edges: .bottom)
         }
     }
@@ -64,6 +73,8 @@ struct ContentView: View {
 struct CanvasView: UIViewRepresentable {
     let log: CanvasLog
     let drawsWithFingers: Bool
+    let showsPixelGrid: Bool
+    let showsTileGrid: Bool
     let fit: Int
 
     func makeCoordinator() -> Coordinator { Coordinator(log: log) }
@@ -74,11 +85,15 @@ struct CanvasView: UIViewRepresentable {
         view.delegate = context.coordinator
         view.isAccessibilityElement = true
         view.accessibilityIdentifier = "canvas"
+        view.tileWidth = 16
+        view.tileHeight = 8
         return view
     }
 
     func updateUIView(_ view: PLAIOSCanvasView, context: Context) {
         view.drawsWithFingers = drawsWithFingers
+        view.showsPixelGrid = showsPixelGrid
+        view.showsTileGrid = showsTileGrid
         if context.coordinator.fit != fit {
             context.coordinator.fit = fit
             DispatchQueue.main.async { view.fitCanvas() }
