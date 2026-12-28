@@ -4,8 +4,10 @@
 
 #import "PLAMTLCanvasRenderer.h"
 
+#include <algorithm>
 #include <memory>
 
+#include "plain/canvas/PLACVSGrid.hpp"
 #include "plain/canvas/PLACVSTouchTracker.hpp"
 #include "plain/canvas/PLACVSTransform.hpp"
 
@@ -23,6 +25,18 @@
 namespace {
 
 constexpr double kFitMargin = 24;
+constexpr CGFloat kMinimumGridSpacing = 8;
+
+// Seen on both light and dark pixels
+UIColor *DefaultPixelGridColor()
+{
+  return [UIColor colorWithWhite:0.5 alpha:0.5];
+}
+
+UIColor *DefaultTileGridColor()
+{
+  return [UIColor colorWithRed:0 green:0.48 blue:1 alpha:0.9];
+}
 
 class Listener final : public PLACVSTouchListener
 {
@@ -106,6 +120,8 @@ std::vector<PLACVSSample> ToSamples(UITouch *aTouch, UIEvent *aEvent,
   CGSize _lastViewSize;
   BOOL _needsRedraw;
   BOOL _needsReload;
+  UIColor *_pixelGridColor;
+  UIColor *_tileGridColor;
   BOOL _isFitted; // Keep the whole canvas in view, until the user navigates
 }
 
@@ -131,6 +147,9 @@ std::vector<PLACVSSample> ToSamples(UITouch *aTouch, UIEvent *aEvent,
   _tracker = std::make_unique<PLACVSTouchTracker>(_transform, *_listener);
   _isFitted = YES;
   _needsRedraw = YES;
+  _pixelGridColor = DefaultPixelGridColor();
+  _tileGridColor = DefaultTileGridColor();
+  _minimumGridSpacing = kMinimumGridSpacing;
   self.multipleTouchEnabled = YES;
   self.opaque = YES;
   if (!self.backgroundColor) {
@@ -158,6 +177,50 @@ std::vector<PLACVSSample> ToSamples(UITouch *aTouch, UIEvent *aEvent,
 - (void)setRotatesWithFingers:(BOOL)value { _tracker->SetRotates(value); }
 - (CGFloat)canvasScale { return _transform.GetScale(); }
 - (CGFloat)canvasRotation { return _transform.GetRotation(); }
+
+- (void)setShowsPixelGrid:(BOOL)value
+{
+  _showsPixelGrid = value;
+  [self setNeedsRedraw];
+}
+
+- (void)setShowsTileGrid:(BOOL)value
+{
+  _showsTileGrid = value;
+  [self setNeedsRedraw];
+}
+
+- (void)setTileWidth:(NSInteger)value
+{
+  _tileWidth = value;
+  [self setNeedsRedraw];
+}
+
+- (void)setTileHeight:(NSInteger)value
+{
+  _tileHeight = value;
+  [self setNeedsRedraw];
+}
+
+- (UIColor *)pixelGridColor { return _pixelGridColor; }
+- (void)setPixelGridColor:(UIColor *)color
+{
+  _pixelGridColor = color ?: DefaultPixelGridColor();
+  [self setNeedsRedraw];
+}
+
+- (UIColor *)tileGridColor { return _tileGridColor; }
+- (void)setTileGridColor:(UIColor *)color
+{
+  _tileGridColor = color ?: DefaultTileGridColor();
+  [self setNeedsRedraw];
+}
+
+- (void)setMinimumGridSpacing:(CGFloat)value
+{
+  _minimumGridSpacing = value;
+  [self setNeedsRedraw];
+}
 
 - (void)setBackgroundColor:(UIColor *)color
 {
@@ -251,6 +314,35 @@ std::vector<PLACVSSample> ToSamples(UITouch *aTouch, UIEvent *aEvent,
   [self setNeedsRedraw];
 }
 
+- (simd_float4)resolveColor:(UIColor *)color
+{
+  CGFloat red = 0, green = 0, blue = 0, alpha = 0;
+  [[color resolvedColorWithTraitCollection:self.traitCollection]
+    getRed:&red green:&green blue:&blue alpha:&alpha];
+  return simd_make_float4(red, green, blue, alpha);
+}
+
+/// A grid that is not shown if it is off or its lines are too close.
+- (PLAMTLGrid)gridIfShown:(BOOL)isShown
+                    width:(NSInteger)width
+                   height:(NSInteger)height
+                    color:(UIColor *)color
+{
+  PLAMTLGrid grid;
+  // Lines farther apart than the largest image are all the same
+  const auto clamp = [](NSInteger value) {
+    return static_cast<uint32_t>(std::clamp<NSInteger>(value, 0, 1 << 20));
+  };
+  if (isShown && PLACVSIsGridVisible(clamp(width), clamp(height),
+                                     _transform.GetScale(),
+                                     _minimumGridSpacing)) {
+    grid.width = clamp(width);
+    grid.height = clamp(height);
+    grid.color = [self resolveColor:color];
+  }
+  return grid;
+}
+
 - (void)displayLinkDidFire
 {
   if (!_needsRedraw) {
@@ -269,15 +361,24 @@ std::vector<PLACVSSample> ToSamples(UITouch *aTouch, UIEvent *aEvent,
     [self applyFit];
   }
 
-  CGFloat red = 0, green = 0, blue = 0, alpha = 0;
-  [[self.backgroundColor resolvedColorWithTraitCollection:self.traitCollection]
-    getRed:&red green:&green blue:&blue alpha:&alpha];
+  const simd_float4 background = [self resolveColor:self.backgroundColor];
+  const PLAMTLGrid pixelGrid = [self gridIfShown:_showsPixelGrid
+                                           width:1
+                                          height:1
+                                           color:_pixelGridColor];
+  const PLAMTLGrid tileGrid = [self gridIfShown:_showsTileGrid
+                                          width:_tileWidth
+                                         height:_tileHeight
+                                          color:_tileGridColor];
   const BOOL isDrawn = [_renderer drawImage:hasImage ? &image : nullptr
                                      reload:_needsReload
                                   transform:_transform
                                    viewSize:size
-                                 background:MTLClearColorMake(red, green, blue,
-                                                              1)];
+                                  pixelGrid:pixelGrid
+                                   tileGrid:tileGrid
+                                 background:MTLClearColorMake(background.x,
+                                                              background.y,
+                                                              background.z, 1)];
   if (isDrawn) {
     _needsRedraw = NO;
     if (hasImage) { _needsReload = NO; }

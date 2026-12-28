@@ -4,7 +4,8 @@
 
 #include <algorithm>
 #include <cstring>
-#include <simd/simd.h>
+
+#include "plain/canvas/PLACVSGrid.hpp"
 
 namespace {
 
@@ -18,6 +19,25 @@ struct Uniforms
   simd_float2 viewSize;
   simd_float2 imageSize;
   float checkerSize;     // In drawable pixels
+  float margin;          // Around the image, in canvas pixels
+};
+
+// Positions are relative to the base of PLACVSGridLayout
+struct GridUniforms
+{
+  simd_float4 pixelColor;
+  simd_float4 tileColor;
+  simd_float2 middle;    // Middle of the drawable, in drawable pixels
+  simd_float2 center;    // The same place on the canvas
+  simd_float2 stepX;
+  simd_float2 stepY;
+  simd_float2 low;       // Top left of the canvas
+  simd_float2 high;      // Bottom right
+  simd_float2 pixelSpacing;
+  simd_float2 tileSpacing;
+  simd_float2 tilePhase;
+  float pixelSize;
+  int32_t isAligned;
 };
 
 // Compiled when the first view is made: a static library cannot carry a
@@ -28,7 +48,14 @@ using namespace metal;
 
 struct Uniforms {
   float2 axisX, axisY, origin, viewSize, imageSize;
-  float checkerSize;
+  float checkerSize, margin;
+};
+struct GridUniforms {
+  float4 pixelColor, tileColor;
+  float2 middle, center, stepX, stepY, low, high;
+  float2 pixelSpacing, tileSpacing, tilePhase;
+  float pixelSize;
+  int isAligned;
 };
 struct Vertex {
   float4 position [[position]];
@@ -38,7 +65,7 @@ struct Vertex {
 vertex Vertex canvasVertex(uint id [[vertex_id]],
                            constant Uniforms &u [[buffer(0)]]) {
   float2 uv = float2(id & 1, id >> 1);
-  float2 pixel = uv * u.imageSize;
+  float2 pixel = uv * u.imageSize + (uv * 2 - 1) * u.margin;
   float2 p = (u.origin + u.axisX * pixel.x + u.axisY * pixel.y) / u.viewSize;
   Vertex out;
   out.position = float4(p.x * 2 - 1, 1 - p.y * 2, 0, 1);
@@ -55,12 +82,75 @@ fragment float4 canvasFragment(Vertex in [[stage_in]],
   float3 checker = ((cell.x + cell.y) & 1) ? float3(0.8) : float3(1);
   return float4(mix(checker, color.rgb, color.a), 1);
 }
+
+// How much of a screen pixel at p the lines cover, 0 to 1
+float gridCoverage(float2 p, float2 spacing, float2 phase,
+                   constant GridUniforms &g) {
+  if (spacing.x <= 0) { return 0; }
+  float2 line = round((p + phase) / spacing) * spacing - phase;
+  float2 isInside = step(g.low, line) * step(line, g.high);
+  float2 lines, extent;
+  if (g.isAligned) {
+    // Exactly the pixel the line runs through. The bias keeps lines that run
+    // between two pixels, as they often do, clear of rounding errors.
+    float2 from = p + g.pixelSize * (0.1303 - 0.5);
+    float2 to = from + g.pixelSize;
+    lines = float2(from < line && line <= to);
+    extent = float2(from < g.high && g.low <= to);
+  } else {
+    lines = saturate(1 - abs(p - line) / g.pixelSize);
+    extent = saturate(0.5 + (p - g.low) / g.pixelSize) *
+             saturate(0.5 + (g.high - p) / g.pixelSize);
+  }
+  lines *= isInside * extent.yx;
+  return max(lines.x, lines.y);
+}
+
+fragment float4 gridFragment(Vertex in [[stage_in]],
+                             constant GridUniforms &g [[buffer(0)]]) {
+  float2 offset = in.position.xy - g.middle;
+  float2 p = g.center + g.stepX * offset.x + g.stepY * offset.y;
+  float tile = gridCoverage(p, g.tileSpacing, g.tilePhase, g);
+  float pixel = gridCoverage(p, g.pixelSpacing, float2(0), g) * (1 - tile);
+  float tileAlpha = tile * g.tileColor.a;
+  float pixelAlpha = pixel * g.pixelColor.a;
+  return float4(g.tileColor.rgb * tileAlpha + g.pixelColor.rgb * pixelAlpha,
+                tileAlpha + pixelAlpha);
+}
 )";
 
 simd_float2 ToFloat2(PLACVSVec2 aValue)
 {
   return simd_make_float2(static_cast<float>(aValue.x),
                           static_cast<float>(aValue.y));
+}
+
+GridUniforms MakeGridUniforms(const PLACVSGridLayout &aLayout,
+                              const PLACanvasImage &aImage,
+                              id<MTLTexture> aTarget,
+                              const PLAMTLGrid &aPixelGrid,
+                              const PLAMTLGrid &aTileGrid)
+{
+  const auto baseX = static_cast<double>(aLayout.baseX);
+  const auto baseY = static_cast<double>(aLayout.baseY);
+  GridUniforms uniforms = {};
+  uniforms.pixelColor = aPixelGrid.color;
+  uniforms.tileColor = aTileGrid.color;
+  uniforms.middle = simd_make_float2(aTarget.width / 2.0f,
+                                     aTarget.height / 2.0f);
+  uniforms.center = ToFloat2(aLayout.center);
+  uniforms.stepX = ToFloat2(aLayout.stepX);
+  uniforms.stepY = ToFloat2(aLayout.stepY);
+  uniforms.low = ToFloat2({-baseX, -baseY});
+  uniforms.high = ToFloat2({aImage.width - baseX, aImage.height - baseY});
+  uniforms.pixelSpacing = simd_make_float2(aPixelGrid.width, aPixelGrid.height);
+  uniforms.tileSpacing = simd_make_float2(aTileGrid.width, aTileGrid.height);
+  uniforms.tilePhase = simd_make_float2(
+    PLACVSGridLayout::GetPhase(aLayout.baseX, aTileGrid.width),
+    PLACVSGridLayout::GetPhase(aLayout.baseY, aTileGrid.height));
+  uniforms.pixelSize = static_cast<float>(aLayout.pixelSize);
+  uniforms.isAligned = aLayout.isAligned;
+  return uniforms;
 }
 
 bool IsValid(const PLACanvasImage &aImage)
@@ -77,6 +167,7 @@ bool IsValid(const PLACanvasImage &aImage)
   id<MTLDevice> _device;
   id<MTLCommandQueue> _queue;
   id<MTLRenderPipelineState> _pipeline;
+  id<MTLRenderPipelineState> _gridPipeline;
   id<MTLTexture> _texture;
 }
 
@@ -100,7 +191,20 @@ bool IsValid(const PLACanvasImage &aImage)
     _pipeline = [_device newRenderPipelineStateWithDescriptor:descriptor
                                                         error:&error];
   }
-  if (!_pipeline) {
+  if (_pipeline) {
+    descriptor.fragmentFunction = [library newFunctionWithName:@"gridFragment"];
+    // Premultiplied alpha
+    MTLRenderPipelineColorAttachmentDescriptor *color =
+      descriptor.colorAttachments[0];
+    color.blendingEnabled = YES;
+    color.sourceRGBBlendFactor = MTLBlendFactorOne;
+    color.sourceAlphaBlendFactor = MTLBlendFactorOne;
+    color.destinationRGBBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+    color.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+    _gridPipeline = [_device newRenderPipelineStateWithDescriptor:descriptor
+                                                            error:&error];
+  }
+  if (!_gridPipeline) {
     NSLog(@"Plain: cannot build the Metal pipeline: %@", error);
     return nil;
   }
@@ -119,6 +223,8 @@ bool IsValid(const PLACanvasImage &aImage)
            reload:(BOOL)reload
         transform:(const PLACVSTransform &)transform
          viewSize:(CGSize)viewSize
+        pixelGrid:(const PLAMTLGrid &)pixelGrid
+         tileGrid:(const PLAMTLGrid &)tileGrid
        background:(MTLClearColor)background
 {
   id<MTLCommandBuffer> commands = [_queue commandBuffer];
@@ -160,6 +266,22 @@ bool IsValid(const PLACanvasImage &aImage)
     [encoder drawPrimitives:MTLPrimitiveTypeTriangleStrip
                 vertexStart:0
                 vertexCount:4];
+
+    if (pixelGrid.width > 0 || tileGrid.width > 0) {
+      const auto layout = PLACVSGridLayout::Make(
+        transform, {viewSize.width, viewSize.height},
+        drawable.texture.width / viewSize.width);
+      const GridUniforms grid = MakeGridUniforms(
+        layout, *image, drawable.texture, pixelGrid, tileGrid);
+      // The outermost lines may be on the pixels just outside the image
+      uniforms.margin = grid.pixelSize;
+      [encoder setRenderPipelineState:_gridPipeline];
+      [encoder setVertexBytes:&uniforms length:sizeof(uniforms) atIndex:0];
+      [encoder setFragmentBytes:&grid length:sizeof(grid) atIndex:0];
+      [encoder drawPrimitives:MTLPrimitiveTypeTriangleStrip
+                  vertexStart:0
+                  vertexCount:4];
+    }
   }
   [encoder endEncoding];
   [commands presentDrawable:drawable];

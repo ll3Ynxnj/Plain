@@ -75,6 +75,22 @@ typedef NS_ENUM(NSInteger, PLAIOSCanvasTool) {
 /// YES by default: two fingers also rotate the canvas.
 @property(nonatomic) BOOL rotatesWithFingers;
 
+/// A line around every canvas pixel. NO by default.
+@property(nonatomic) BOOL showsPixelGrid;
+/// A line around every tile of tileWidth x tileHeight canvas pixels, from the
+/// top left of the canvas. Drawn over the pixel grid. NO by default.
+@property(nonatomic) BOOL showsTileGrid;
+/// In canvas pixels. 0 by default, which shows no tile grid.
+@property(nonatomic) NSInteger tileWidth;
+@property(nonatomic) NSInteger tileHeight;
+/// The alpha of the color is the opacity of the lines, which are one pixel of
+/// the screen wide at any scale. Setting nil restores the default.
+@property(nonatomic, null_resettable) UIColor *pixelGridColor;
+@property(nonatomic, null_resettable) UIColor *tileGridColor;
+/// A grid is hidden while its lines are closer than this many view points.
+/// 8 by default.
+@property(nonatomic) CGFloat minimumGridSpacing;
+
 /// View points for each canvas pixel.
 @property(nonatomic, readonly) CGFloat canvasScale;
 /// Radians, clockwise.
