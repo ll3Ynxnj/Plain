@@ -1,13 +1,14 @@
 # ${PROJECT_ROOT}/Plain/canvas/CMakeLists.txt
 #
-# OS-independent part of the canvas view: coordinate transform and touch
-# interpretation. Depends on the standard library only. Builds on its own
+# OS-independent part of the canvas view: coordinate transform, grid layout and
+# touch interpretation. Depends on the standard library only. Builds on its own
 # (with tests), or as a part of a platform layer such as ../ios.
 
 cmake_minimum_required(VERSION 3.16)
 project(PlainCanvas CXX)
 
 add_library(PlainCanvas STATIC
+  src/PLACVSGrid.cpp
   src/PLACVSTransform.cpp
   src/PLACVSTouchTracker.cpp
 )
@@ -29,6 +30,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   FetchContent_MakeAvailable(googletest)
 
   add_executable(plain-canvas-test
+    test/PLACVSGridTest.cpp
     test/PLACVSTransformTest.cpp
     test/PLACVSTouchTrackerTest.cpp
   )
