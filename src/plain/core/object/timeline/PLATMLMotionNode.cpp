@@ -73,16 +73,29 @@ PLATMLMotionNode *PLATMLMotionNode::CreateScale(const PLAVec3f &aBegin,
   return motion;
 }
 
+PLATMLMotionNode *PLATMLMotionNode::CreateValue(PLAFloat aBegin,
+                                                PLAFloat aEnd,
+                                                PLAEasing::Type aEasingType,
+                                                PLATimeInterval aDuration)
+{
+  PLATMLMotionNode *motion =
+    new PLATMLMotionNode(PLATMLMotionType::Value, aBegin, aEnd,
+                         aEasingType, aDuration);
+  motion->Bind();
+  return motion;
+}
+
 const PLAProperty &PLATMLMotionNode::MakeProperty(const PLATMLMotionType aType)
 {
   // Seed is the identity of the composition operator in GetProperty:
-  // additive types (+=) seed None, multiplicative types (*=) seed Norm.
+  // additive types (+=) seed None, multiplicative types (*=, Scale) seed Norm.
   switch (aType)
   {
     case PLATMLMotionType::Color       : return PLAProperty::kColorNorm;
     case PLATMLMotionType::Translation : return PLAProperty::kVec3fNone;
     case PLATMLMotionType::Rotation    : return PLAProperty::kVec3fNone;
     case PLATMLMotionType::Scale       : return PLAProperty::kVec3fNorm;
+    case PLATMLMotionType::Value       : return PLAProperty::kFloatNone;
     default :
       PLA_ERROR_ISSUE(PLAErrorType::Assert, "Detect unexpected types.");
       return PLAProperty::kNone;
@@ -97,6 +110,7 @@ const char *PLATMLMotionNode::GetNameOfType(PLATMLMotionType aType)
     {PLATMLMotionType::Translation, "Translation" },
     {PLATMLMotionType::Rotation,    "Rotation" },
     {PLATMLMotionType::Scale,       "Scale" },
+    {PLATMLMotionType::Value,       "Value" },
   };
   return nameTable.at(aType);
 }
@@ -140,6 +154,20 @@ PLATMLMotionNode::PLATMLMotionNode(PLATMLMotionType aType,
 
 }
 
+PLATMLMotionNode::PLATMLMotionNode(PLATMLMotionType aType,
+                                   PLAFloat aBegin, PLAFloat aEnd,
+                                   PLAEasing::Type aEasingType,
+                                   PLATimeInterval aDuration):
+  PLAOBJTimelineNode(PLAOBJTimelineNode::Type::Motion,
+                     aDuration * PLAApp::Instance()->GetRefreshRate()),
+  _type(aType),
+  _begin(PLAProperty(aBegin)),
+  _end(PLAProperty(aEnd)),
+  _distance(PLAProperty(aEnd - aBegin)),
+  _easingType(aEasingType)
+{
+}
+
 PLATMLMotionNode::~PLATMLMotionNode()
 {
 
@@ -169,8 +197,13 @@ void PLATMLMotionNode::GetProperty(std::map<PLATMLMotionType,
       (*aProperties)[_type] += property;
       break;
     case PLATMLMotionType::Scale:
+      (*aProperties)[_type].Scale(property);
+      break;
     case PLATMLMotionType::Color:
       (*aProperties)[_type] *= property;
+      break;
+    case PLATMLMotionType::Value:
+      (*aProperties)[_type] += property;
       break;
     default:
       PLA_ERROR_ISSUE(PLAErrorType::Assert,
@@ -200,4 +233,11 @@ void PLATMLMotionNode::GetProperty(std::map<PLATMLMotionType,
     GRA_TRACE("");
   }
   */
+}
+
+PLAFloat PLATMLMotionNode::GetCurrentValue() const
+{
+  auto progress = this->GetProgress();
+  auto easedProgress = GRALIBEasing::GetEasing(_easingType, progress);
+  return _begin.GetFloat() + _distance.GetFloat() * easedProgress;
 }

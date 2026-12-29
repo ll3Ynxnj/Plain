@@ -264,6 +264,9 @@ namespace Plain
     PLAAGTMotionNode CreateScale(const PLAVec3f &aBegin, const PLAVec3f &aEnd,
                                  PLAEasing::Type aEasingType,
                                  PLATimeInterval aDuration);
+    PLAAGTMotionNode CreateValue(PLAFloat aBegin, PLAFloat aEnd,
+                                 PLAEasing::Type aEasingType,
+                                 PLATimeInterval aDuration);
   };
 
   namespace ImageClip
@@ -294,6 +297,8 @@ namespace Plain
   namespace CameraStream
   {
     PLAAGTCameraStream Create(const PLAString &aName, int aCameraID = 0);
+    PLAAGTCameraStream Create(const PLAString &aName,
+                              const PLAString &aCameraURL);
     PLAAGTCameraStream Assign(const PLAString &aName);
   };
 

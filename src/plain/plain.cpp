@@ -17,6 +17,10 @@ void Plain::Init(PLARendererType aType, PLAUInt aRefreshRate,
   PLAApp::Instance()->Init(aType, aRefreshRate, aBaseScreenLength);
 }
 
+// Plain::Delete was commented out in dc5c8e50 (2023-07-11).
+// Object lifecycle moved from manual name-based deletion to Binder/Manager
+// pattern (36dbab3). Actors and Models now manage their own Bind/Unbind
+// through Manager, and user code destroys objects via PLAAgent::Release().
 /*
 void Plain::Delete(const std::string &aName)
 {
@@ -561,6 +565,16 @@ PLAAGTMotionNode Plain::MotionNode::CreateScale(const PLAVec3f &aBegin,
   return object->AssignAgent();
 }
 
+PLAAGTMotionNode Plain::MotionNode::CreateValue(PLAFloat aBegin,
+                                                PLAFloat aEnd,
+                                                PLAEasing::Type aEasingType,
+                                                PLATimeInterval aDuration)
+{
+  auto object = PLATMLMotionNode::CreateValue(aBegin, aEnd,
+                                              aEasingType, aDuration);
+  return object->AssignAgent();
+}
+
 PLAAGTImageClip Plain::ImageClip::Create(const PLAString &aImageName)
 {
   auto object = PLAOBJImageClip::Create(aImageName);
@@ -625,6 +639,13 @@ PLAAGTFrameAnalyzer Plain::FrameAnalyzer::Assign(const PLAString &aName)
 PLAAGTCameraStream Plain::CameraStream::Create(const PLAString &aName, int aCameraID)
 {
   auto object = PLAOBJCameraStream::Create(aName, aCameraID);
+  return object->AssignAgent();
+}
+
+PLAAGTCameraStream Plain::CameraStream::Create(const PLAString &aName,
+                                               const PLAString &aCameraURL)
+{
+  auto object = PLAOBJCameraStream::Create(aName, aCameraURL);
   return object->AssignAgent();
 }
 

@@ -112,7 +112,7 @@ public:
 
   void Print();
 
-  PLAPropertyType GetPropertyType() { return _type; };
+  PLAPropertyType GetPropertyType() const { return _type; };
 
   PLABool GetBool() const;
   PLAInt GetInt() const;
@@ -234,6 +234,12 @@ public:
   void operator *=(PLAUInt aValue);         // it may be abolished
   void operator *=(PLAFloat aValue);
   void operator *=(const PLAColor &aValue);
+
+
+  /// Scale (component-wise multiplication for Vec3f) //////////////////////////
+
+  void Scale(const PLAProperty &aProperty);
+  void Scale(const PLAVec3f &aValue);
 
 
   /// Operators for division ///////////////////////////////////////////////////
