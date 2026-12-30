@@ -316,23 +316,25 @@ bool PLAFreeTypeFontRasterizer::ResolveFontNameToPathAndIndex(
   return false;
 }
 
-cv::Mat PLAFreeTypeFontRasterizer::Rasterize(const PLAString &aText,
-                                              PLAFloat aFontSize,
-                                              const PLAColor &aColor)
+bool PLAFreeTypeFontRasterizer::Rasterize(const PLAString &aText,
+                                          PLAFloat aFontSize,
+                                          const PLAColor &aColor,
+                                          std::vector<PLAUInt8> &aOutPixels,
+                                          PLAVec2s &aOutSize)
 {
   if (!_isInitialized || aText.empty()) {
-    return cv::Mat();
+    return false;
   }
 
   FT_Error error = FT_Set_Pixel_Sizes(_face, 0, static_cast<FT_UInt>(aFontSize));
   if (error) {
-    return cv::Mat();
+    return false;
   }
 
   // Decode UTF-8 to Unicode codepoints
   std::vector<uint32_t> codepoints = DecodeUTF8(aText);
   if (codepoints.empty()) {
-    return cv::Mat();
+    return false;
   }
   // Glyphs without an advance do not widen the text but still take time
   if (codepoints.size() > kMaxRasterWidth) {
@@ -370,17 +372,18 @@ cv::Mat PLAFreeTypeFontRasterizer::Rasterize(const PLAString &aText,
     prevGlyphIndex = glyphIndex;
   }
 
-  if (totalWidth <= 0) {
-    return cv::Mat();
+  if (totalWidth <= 0 || lineHeight <= 0) {
+    return false;
   }
   totalWidth = std::min(totalWidth, kMaxRasterWidth);
 
-  cv::Mat image(lineHeight, totalWidth, CV_8UC4, cv::Scalar(0, 0, 0, 0));
+  aOutSize = PLAVec2s(totalWidth, lineHeight);
+  aOutPixels.assign(aOutSize.x * aOutSize.y * 4, 0);
 
-  uchar r = static_cast<uchar>(aColor.r * 255);
-  uchar g = static_cast<uchar>(aColor.g * 255);
-  uchar b = static_cast<uchar>(aColor.b * 255);
-  uchar a = static_cast<uchar>(aColor.a * 255);
+  PLAUInt8 r = static_cast<PLAUInt8>(aColor.r * 255);
+  PLAUInt8 g = static_cast<PLAUInt8>(aColor.g * 255);
+  PLAUInt8 b = static_cast<PLAUInt8>(aColor.b * 255);
+  PLAUInt8 a = static_cast<PLAUInt8>(aColor.a * 255);
 
   // Pen starts at x=0, baseline is at ascender position from top
   int penX = 0;
@@ -419,14 +422,14 @@ cv::Mat PLAFreeTypeFontRasterizer::Rasterize(const PLAString &aText,
         int y = glyphY + row;
 
         if (x >= 0 && x < totalWidth && y >= 0 && y < lineHeight) {
-          uchar gray = bitmap.buffer[row * bitmap.pitch + col];
+          PLAUInt8 gray = bitmap.buffer[row * bitmap.pitch + col];
           if (gray > 0) {
-            cv::Vec4b &pixel = image.at<cv::Vec4b>(y, x);
-            uchar existingAlpha = pixel[3];
-            uchar newAlpha = (gray * a) / 255;
+            PLAUInt8 *pixel = &aOutPixels[(static_cast<PLASize>(y) * totalWidth + x) * 4];
+            PLAUInt8 existingAlpha = pixel[3];
+            PLAUInt8 newAlpha = (gray * a) / 255;
 
             if (newAlpha > existingAlpha) {
-              pixel[0] = r;  // RGBA format for OpenGL
+              pixel[0] = r;
               pixel[1] = g;
               pixel[2] = b;
               pixel[3] = newAlpha;
@@ -440,7 +443,7 @@ cv::Mat PLAFreeTypeFontRasterizer::Rasterize(const PLAString &aText,
     prevGlyphIndex = glyphIndex;
   }
 
-  return image;
+  return true;
 }
 
 PLAVec2f PLAFreeTypeFontRasterizer::GetTextSize(const PLAString &aText,

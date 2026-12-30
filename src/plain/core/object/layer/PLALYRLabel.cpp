@@ -6,6 +6,7 @@
 #include "plain/core/library/PLALIBCollision.hpp"
 #include "plain/core/app/PLAApp.hpp"
 #include <algorithm>
+#include <vector>
 
 static const PLAString kDefaultFontRasterizerName = "DefaultFontRasterizer";
 
@@ -170,12 +171,13 @@ void PLALYRLabel::UpdateTexture()
     effectiveScale = kMinRasterSize / _fontSize;
   }
 
-  cv::Mat textImage = _rasterizer->Rasterize(_text, rasterSize, _textColor);
-  if (textImage.empty()) {
+  std::vector<PLAUInt8> pixels;
+  PLAOBJImageSize imageSize = kPLAOBJImageSizeNone;
+  if (!_rasterizer->Rasterize(_text, rasterSize, _textColor, pixels, imageSize)) {
     return;
   }
 
-  _size = PLAVec2f(textImage.cols / effectiveScale, textImage.rows / effectiveScale);
+  _size = PLAVec2f(imageSize.x / effectiveScale, imageSize.y / effectiveScale);
 
   // Get font metrics (scaled to logical size) for proper text positioning
   PLAFontMetrics rasterMetrics = _rasterizer->GetMetrics(rasterSize);
@@ -183,12 +185,11 @@ void PLALYRLabel::UpdateTexture()
   _fontMetrics.descender = rasterMetrics.descender / effectiveScale;
   _fontMetrics.lineHeight = rasterMetrics.lineHeight / effectiveScale;
 
-  const PLAOBJImageSize imageSize(textImage.cols, textImage.rows);
   if (_textureImage) {
     // Write the new text into the image the label already has. A new image per text left the old
     // pixels behind (an image does not free the resource it was made from), so a label showing a
     // changing count grew by its whole bitmap on every change.
-    _textureImage->UpdateData(textImage.data, imageSize);
+    _textureImage->UpdateData(pixels.data(), imageSize);
     return;
   }
 
@@ -196,7 +197,7 @@ void PLALYRLabel::UpdateTexture()
   PLAString imageName = "label_texture_" + std::to_string(labelCounter++);
   _textureImage = PLAOBJImage::CreateFromMemory(
     imageName,
-    textImage.data,
+    pixels.data(),
     imageSize,
     PLAImageType::Raw
   );

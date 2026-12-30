@@ -29,8 +29,8 @@ public:
   virtual ~PLAFreeTypeFontRasterizer();
 
   bool Initialize() override;
-  cv::Mat Rasterize(const PLAString &aText, PLAFloat aFontSize,
-                    const PLAColor &aColor) override;
+  bool Rasterize(const PLAString &aText, PLAFloat aFontSize, const PLAColor &aColor,
+                 std::vector<PLAUInt8> &aOutPixels, PLAVec2s &aOutSize) override;
   PLAVec2f GetTextSize(const PLAString &aText, PLAFloat aFontSize) override;
   PLAFontMetrics GetMetrics(PLAFloat aFontSize) override;
 

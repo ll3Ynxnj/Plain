@@ -27,12 +27,14 @@ bool PLAOpenCVFontRasterizer::Initialize()
   return true;
 }
 
-cv::Mat PLAOpenCVFontRasterizer::Rasterize(const PLAString &aText,
-                                            PLAFloat aFontSize,
-                                            const PLAColor &aColor)
+bool PLAOpenCVFontRasterizer::Rasterize(const PLAString &aText,
+                                        PLAFloat aFontSize,
+                                        const PLAColor &aColor,
+                                        std::vector<PLAUInt8> &aOutPixels,
+                                        PLAVec2s &aOutSize)
 {
   if (!_isInitialized) {
-    return cv::Mat();
+    return false;
   }
 
   PLAFloat fontScale = aFontSize / 24.0;
@@ -49,8 +51,10 @@ cv::Mat PLAOpenCVFontRasterizer::Rasterize(const PLAString &aText,
   cv::Point textOrg(padding, textSize.height + padding);
   cv::putText(mask, aText, textOrg, _fontFace, fontScale, cv::Scalar(255), _thickness, cv::LINE_AA);
 
-  // Create RGBA image
-  cv::Mat image(height, width, CV_8UC4, cv::Scalar(0, 0, 0, 0));
+  // Draw into the output pixels
+  aOutSize = PLAVec2s(width, height);
+  aOutPixels.assign(aOutSize.x * aOutSize.y * 4, 0);
+  cv::Mat image(height, width, CV_8UC4, aOutPixels.data());
 
   // Set color and alpha based on mask
   uchar r = static_cast<uchar>(aColor.r * 255);
@@ -71,7 +75,7 @@ cv::Mat PLAOpenCVFontRasterizer::Rasterize(const PLAString &aText,
     }
   }
 
-  return image;
+  return true;
 }
 
 PLAVec2f PLAOpenCVFontRasterizer::GetTextSize(const PLAString &aText,

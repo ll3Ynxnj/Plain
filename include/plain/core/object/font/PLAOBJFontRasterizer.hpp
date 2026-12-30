@@ -8,7 +8,7 @@
 #include "plain/core/primitive/PLAPRMColor.hpp"
 #include "plain/core/primitive/PLAPRMVector.hpp"
 #include "grain/object/GRAOBJBinder.hpp"
-#include <opencv2/opencv.hpp>
+#include <vector>
 
 // Font metrics following OpenType/TrueType standards
 struct PLAFontMetrics
@@ -45,8 +45,10 @@ public:
   virtual ~PLAOBJFontRasterizer();
 
   virtual bool Initialize() = 0;
-  virtual cv::Mat Rasterize(const PLAString &aText, PLAFloat aFontSize,
-                            const PLAColor &aColor) = 0;
+  /// Draw the text into aOutPixels: RGBA, 4 bytes per pixel, rows from the top without padding.
+  /// Returns false and leaves both outputs as they are when there is nothing to draw.
+  virtual bool Rasterize(const PLAString &aText, PLAFloat aFontSize, const PLAColor &aColor,
+                         std::vector<PLAUInt8> &aOutPixels, PLAVec2s &aOutSize) = 0;
   virtual PLAVec2f GetTextSize(const PLAString &aText, PLAFloat aFontSize) = 0;
   virtual PLAFontMetrics GetMetrics(PLAFloat aFontSize) = 0;
 

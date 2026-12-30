@@ -3,6 +3,7 @@
 
 #include "PLAActorTest.cpp"
 #include "PLACollisionTest.cpp"
+#include "PLAFontRasterizerTest.cpp"
 #include "PLAImageTest.cpp"
 #include "PLALayerTest.cpp"
 #include "PLANodeTest.cpp"
