@@ -28,12 +28,6 @@ public:
 
   PLASize GetDecodedWidth() const { return _decodedWidth; }
   PLASize GetDecodedHeight() const { return _decodedHeight; }
-
-private:
-  bool DecodePNG(const std::vector<PLAUInt8> &aInput,
-                 std::vector<PLAUInt8> &aOutput);
-  bool DecodeJPEG(const std::vector<PLAUInt8> &aInput,
-                  std::vector<PLAUInt8> &aOutput);
 };
 
 #endif // PLAIN_ENGINE_PLADCDIMAGE_HPP

@@ -1,28 +1,14 @@
 // Copyright (c) 2023. CLAYWORK LLC. All rights reserved.
 
 #include "plain/core/object/font/PLAOBJFontRasterizer.hpp"
-#include "plain/opencv/PLAOpenCVFontRasterizer.hpp"
-#include "plain/freetype/PLAFreeTypeFontRasterizer.hpp"
+#include "plain/core/PLAPlatform.hpp"
 #include "plain/core/object/PLAOBJError.hpp"
 
 PLAOBJFontRasterizer *PLAOBJFontRasterizer::Create(PLAFontRasterizerType aType,
                                                     const PLAString &aName)
 {
-  PLAOBJFontRasterizer *rasterizer = nullptr;
-
-  switch (aType)
-  {
-    case PLAFontRasterizerType::OpenCV:
-      rasterizer = PLAOpenCVFontRasterizer::Create(aName);
-      break;
-    case PLAFontRasterizerType::FreeType:
-      rasterizer = PLAFreeTypeFontRasterizer::Create(aName);
-      break;
-    default:
-      PLA_ERROR_ISSUE(PLAErrorType::Assert,
-                      "Unexpected font rasterizer type detected.");
-      return nullptr;
-  }
+  PLAOBJFontRasterizer *rasterizer =
+    PLAPlatform::CreateFontRasterizer(aType, aName);
 
   if (rasterizer) {
     rasterizer->Bind();
