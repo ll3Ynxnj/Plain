@@ -73,7 +73,8 @@ Kinds: `OBJ` object, `AGT` agent, `LYR` layer, `TML` timeline, `IPT` input,
   link it by: `plain_core` and `Plain::Core`. The whole is `Plain`
 - Projects that use Plain link `Plain`. Apps that need only the canvas view for
   iOS link `Plain::IOS`
-- Test programs are in lower case with hyphens: `plain-canvas-test`
+- Tests are in `test/`, and their targets end with `_test`: `plain_test`,
+  `plain_canvas_test`
 - Link and include as `PRIVATE`. Use `PUBLIC` only when a public header needs
   it, and `INTERFACE` when only the users of the target do
 - Link targets (`OpenGL::GL`) rather than variables (`${OPENGL_LIBRARIES}`)
