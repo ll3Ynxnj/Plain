@@ -1,6 +1,8 @@
 # Plain
 Plain is a framework for application development implemented in C++. It is currently under development and not yet easy to use, but is used for development at CLAYWORK LLC.
 
+New code follows the [coding conventions](CONVENTIONS.md).
+
 ## Canvas view for iOS
 A UIKit view for drawing apps, separate from the rest of Plain. It shows an RGBA image with Metal and turns touches and Apple Pencil into strokes, pan, pinch and rotation. The image itself comes from a drawing library behind it. Requires iOS 17 or later.
 
